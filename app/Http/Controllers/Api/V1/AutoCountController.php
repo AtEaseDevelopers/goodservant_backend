@@ -221,8 +221,9 @@ class AutoCountController extends Controller
     /**
      * Upsert customers pushed from the AutoCount Debtor master.
      *
-     * Body: { "customers": [ { code, company, phone?, address?, email?,
-     *         postcode?, registration_no?, sst_registration_no?, status? }, ... ] }
+     * Body: { "customers": [ { code, company, second_description?, phone?,
+     *         address?, email?, postcode?, registration_no?,
+     *         sst_registration_no?, status? }, ... ] }
      * Matched by `code` (AutoCount AccNo). Only fields AutoCount actually
      * provides are written; everything else is left empty on create or
      * untouched on update. OMS-owned fields (agent_id, supervisor_id,
@@ -271,6 +272,10 @@ class AutoCountController extends Controller
             'customers.*.code' => ['required', 'string', 'max:255'],
             'customers.*.company' => ['required', 'string', 'max:255'],
             'customers.*.phone' => ['nullable', 'string', 'max:255'],
+            // AutoCount Debtor second description ("Company Name 2"). OMS-editable,
+            // so non-destructive: a non-empty value overwrites, blank/absent leaves
+            // the stored value untouched (same rule as phone/address/email).
+            'customers.*.second_description' => ['nullable', 'string', 'max:255'],
             'customers.*.address' => ['nullable', 'string'],
             'customers.*.email' => ['nullable', 'string', 'max:255'],
             'customers.*.postcode' => ['nullable', 'string', 'max:255'],
@@ -853,7 +858,9 @@ class AutoCountController extends Controller
         ];
 
         // Optional fields: only overwrite when AutoCount actually sent something.
-        foreach (['phone', 'address', 'email', 'postcode', 'registration_no', 'sst_registration_no'] as $field) {
+        // `second_description` is OMS-editable, so it stays here (non-destructive)
+        // rather than with the AutoCount-owned debtor_type / credit_term below.
+        foreach (['phone', 'second_description', 'address', 'email', 'postcode', 'registration_no', 'sst_registration_no'] as $field) {
             if (array_key_exists($field, $row) && trim((string) $row[$field]) !== '') {
                 $attributes[$field] = $row[$field];
             }
