@@ -216,7 +216,7 @@ class ReportController extends AppBaseController
         $payments = InvoicePayment::where('status', 1)
             ->whereBetween(DB::raw('DATE(created_at)'), [$dateFrom, $dateTo])
             ->when($driverId, fn ($q) => $q->where('driver_id', $driverId))
-            ->with(['invoice:id,invoiceno', 'customer:id,company'])
+            ->with(['invoice:id,invoiceno,paymentterm', 'customer:id,company'])
             ->get();
 
         $rows = $payments->map(function ($payment) use ($methodLabels, $driverNames) {
@@ -227,6 +227,8 @@ class ReportController extends AppBaseController
                 'time' => Carbon::parse($at)->format('d-m-Y H:i'),
                 'payment_no' => 'PR' . str_pad($payment->id, 5, '0', STR_PAD_LEFT),
                 'invoice_no' => $payment->invoice->invoiceno ?? '-',
+                // Credit sale (IV, payment term 2) or cash sale (CS)
+                'sale_type' => (int) ($payment->invoice->paymentterm ?? 1) === 2 ? 'credit' : 'cash',
                 'customer' => $payment->customer->company ?? '-',
                 // Payments keyed in from the admin panel have no driver
                 'collector' => $driverNames[$payment->driver_id] ?? ($payment->approve_by ?: 'Admin'),
@@ -252,6 +254,7 @@ class ReportController extends AppBaseController
                 'time' => Carbon::parse($at)->format('d-m-Y H:i'),
                 'payment_no' => '-',
                 'invoice_no' => $invoice->invoiceno,
+                'sale_type' => 'cash',
                 'customer' => $invoice->customer->company ?? '-',
                 'collector' => $driverNames[$invoice->driver_id] ?? 'Admin',
                 'method' => $methodLabels[$invoice->paymentterm] ?? '-',
@@ -271,6 +274,12 @@ class ReportController extends AppBaseController
             $methodSummary[$label] = ['count' => $matching->count(), 'amount' => $matching->sum('amount')];
         }
 
+        $saleTypeSummary = [];
+        foreach (['cash' => 'Cash Sales (CS)', 'credit' => 'Credit Sales (IV)'] as $type => $label) {
+            $matching = $rows->where('sale_type', $type);
+            $saleTypeSummary[$label] = ['count' => $matching->count(), 'amount' => $matching->sum('amount')];
+        }
+
         $pdf = Pdf::loadView('reports.payment_collection_pdf', [
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
@@ -278,6 +287,7 @@ class ReportController extends AppBaseController
             'rows' => $rows,
             'rowsByCollector' => $rowsByCollector,
             'methodSummary' => $methodSummary,
+            'saleTypeSummary' => $saleTypeSummary,
             'grandTotal' => $rows->sum('amount'),
         ])->setPaper('a4', 'portrait');
 

@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <style>
+    @include('pdf.cjk_font')
     @page { margin: 28px 36px; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #222; padding: 0 16px; }
@@ -35,6 +36,10 @@
     table.summary td { padding: 4px 6px; border: 1px solid #ddd; font-size: 10px; }
     table.summary .text-right { text-align: right; }
     table.summary tr.grand td { background: #e0e0e0; font-weight: bold; border-top: 2px solid #333; }
+
+    /* Customer names can be Chinese: DejaVu Sans has no Chinese glyphs */
+    td.customer { font-family: notosanssc, DejaVu Sans, sans-serif; font-weight: normal; }
+    .sale-type { font-size: 10px; font-weight: bold; padding: 6px 0 3px 0; }
 
     .footer { margin-top: 16px; border-top: 1px solid #ccc; padding-top: 6px; text-align: center; font-size: 9px; color: #888; }
 </style>
@@ -84,9 +89,38 @@
     </tbody>
 </table>
 
+<div class="section-label">Summary by Sale Type</div>
+<table class="summary">
+    <thead>
+        <tr>
+            <th>Sale Type</th>
+            <th class="text-right">Payments</th>
+            <th class="text-right">Amount (RM)</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach($saleTypeSummary as $label => $summary)
+        <tr>
+            <td>{{ $label }}</td>
+            <td class="text-right">{{ $summary['count'] }}</td>
+            <td class="text-right">{{ number_format($summary['amount'], 2) }}</td>
+        </tr>
+        @endforeach
+        <tr class="grand">
+            <td>TOTAL COLLECTED</td>
+            <td class="text-right">{{ $rows->count() }}</td>
+            <td class="text-right">{{ number_format($grandTotal, 2) }}</td>
+        </tr>
+    </tbody>
+</table>
+
 @forelse($rowsByCollector as $collector => $collectorRows)
 <div class="driver-section {{ $loop->first ? '' : 'new-page' }}">
     <div class="section-label driver-title">Collected by: {{ $collector }}</div>
+    @foreach(['cash' => 'Cash Sales (CS)', 'credit' => 'Credit Sales (IV) - payments collected'] as $saleType => $saleLabel)
+    @php $typeRows = $collectorRows->where('sale_type', $saleType); @endphp
+    @if($typeRows->isNotEmpty())
+    <div class="sale-type">{{ $saleLabel }}</div>
     <table class="list">
         <thead>
             <tr>
@@ -99,21 +133,29 @@
             </tr>
         </thead>
         <tbody>
-            @foreach($collectorRows as $row)
+            @foreach($typeRows as $row)
             <tr>
                 <td>{{ $row['time'] }}</td>
                 <td>{{ $row['payment_no'] }}</td>
                 <td>{{ $row['invoice_no'] }}</td>
-                <td>{{ $row['customer'] }}</td>
+                <td class="customer">{{ $row['customer'] }}</td>
                 <td>{{ $row['method'] }}</td>
                 <td class="text-right">{{ number_format($row['amount'], 2) }}</td>
             </tr>
             @endforeach
             <tr class="subtotal">
-                <td colspan="5" class="text-right">Total collected by {{ $collector }} ({{ $collectorRows->count() }} payments)</td>
-                <td class="text-right">{{ number_format($collectorRows->sum('amount'), 2) }}</td>
+                <td colspan="5" class="text-right">{{ $saleType === 'cash' ? 'Cash sales' : 'Credit sales' }} total ({{ $typeRows->count() }} payments)</td>
+                <td class="text-right">{{ number_format($typeRows->sum('amount'), 2) }}</td>
             </tr>
         </tbody>
+    </table>
+    @endif
+    @endforeach
+    <table class="list" style="margin-top:6px">
+        <tr class="grand">
+            <td class="text-right" style="width:88%">Total collected by {{ $collector }} ({{ $collectorRows->count() }} payments)</td>
+            <td class="text-right" style="width:12%">{{ number_format($collectorRows->sum('amount'), 2) }}</td>
+        </tr>
     </table>
 
     @if($loop->last)
