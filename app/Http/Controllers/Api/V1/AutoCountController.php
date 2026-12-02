@@ -235,8 +235,27 @@ class AutoCountController extends Controller
     {
         $received = is_array($request->input('customers')) ? count($request->input('customers')) : 0;
 
+        // Diagnostic: how many incoming debtors actually carry a second_description,
+        // with a few samples. Lets a "blank on screen" report be traced to send-vs-
+        // store straight from storage/logs/autocount-*.log, without the plugin's
+        // Windows log. If with_second_description is 0, the plugin is not sending it
+        // (wrong Debtor column); if it is > 0 but the screen is blank, look at store.
+        $customersIn = is_array($request->input('customers')) ? $request->input('customers') : [];
+        $secondDescSamples = [];
+        $secondDescCount = 0;
+        foreach ($customersIn as $incoming) {
+            if (isset($incoming['second_description']) && trim((string) $incoming['second_description']) !== '') {
+                $secondDescCount++;
+                if (count($secondDescSamples) < 5) {
+                    $secondDescSamples[(string) ($incoming['code'] ?? '?')] = $incoming['second_description'];
+                }
+            }
+        }
+
         $this->log($request, 'customers', 'RECV', [
             'received_count' => $received,
+            'with_second_description' => $secondDescCount,
+            'second_description_samples' => $secondDescSamples,
         ]);
 
         if (!$this->authorized($request)) {
