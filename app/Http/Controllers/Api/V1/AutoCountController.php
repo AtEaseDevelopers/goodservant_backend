@@ -412,6 +412,7 @@ class AutoCountController extends Controller
         // Dry run: show what WOULD be pulled without claiming anything.
         if ($this->dryRun()) {
             $ids = Invoice::where('sync_status', Invoice::SYNC_PENDING)
+                ->where('status', '!=', Invoice::STATUS_VOIDED)
                 ->orderBy('id')->limit(self::INVOICE_PULL_LIMIT)->pluck('id');
             $this->log($request, 'invoices/pending', 'DRYRUN', [
                 'would_claim' => $ids->all(),
@@ -438,6 +439,9 @@ class AutoCountController extends Controller
                                 ->where('updated_at', '<', $stuckBefore);
                         });
                 })
+                // Never push a cancelled invoice to AutoCount, even if it was
+                // queued (sync_status = pending) before being voided.
+                ->where('status', '!=', Invoice::STATUS_VOIDED)
                 ->orderBy('id')
                 ->limit(self::INVOICE_PULL_LIMIT)
                 ->lockForUpdate()

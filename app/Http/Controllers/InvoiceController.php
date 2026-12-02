@@ -521,9 +521,17 @@ class InvoiceController extends AppBaseController
         $ids = $data['ids'];
         $status = $data['status'];
 
+        $attributes = ['status' => $status];
+        // Cancelling an invoice must pull it out of the AutoCount sync queue so
+        // the plugin never pushes a voided invoice. (Rows already syncing/synced
+        // are excluded below, so this only resets a still-pending queue entry.)
+        if ((int) $status === Invoice::STATUS_VOIDED) {
+            $attributes['sync_status'] = Invoice::SYNC_NONE;
+        }
+
         $count = invoice::whereIn('id',$ids)
             ->whereNotIn('sync_status', [Invoice::SYNC_SYNCING, Invoice::SYNC_SYNCED])
-            ->update(['status'=>$status]);
+            ->update($attributes);
 
         return $count;
     }

@@ -2762,6 +2762,11 @@ class DriverController extends Controller
             // math, which only counts status-1 payments.
             InvoicePayment::where('invoice_id', $invoice->id)->update(['status' => 2]);
             // Keep the invoice and its lines for history; status 2 = Cancelled.
+            // Pull a still-queued invoice out of the AutoCount sync queue so the
+            // plugin never pushes a cancelled invoice.
+            if ($invoice->sync_status === Invoice::SYNC_PENDING) {
+                $invoice->sync_status = Invoice::SYNC_NONE;
+            }
             $invoice->status = 2;
             $invoice->save();
             DB::commit();
