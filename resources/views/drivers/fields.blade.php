@@ -126,6 +126,16 @@
     ], null, ['class' => 'form-control']) }}
 </div>
 
+<!-- Test Account Field -->
+<div class="form-group col-sm-6">
+    <label>&nbsp;</label>
+    <div class="checkbox">
+        <label>
+            {!! Form::checkbox('test_account', 1, null) !!} Test account (its invoices are never sent to AutoCount)
+        </label>
+    </div>
+</div>
+
 <!-- Remark Field -->
 <div class="form-group col-sm-6">
     {!! Form::label('remark', __('drivers.remark')) !!}

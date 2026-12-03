@@ -187,6 +187,10 @@ class InvoiceController extends AppBaseController
             return;
         }
 
+        if (Invoice::isTestDriver($invoice->driver_id)) {
+            return; // test account: never sent to AutoCount
+        }
+
         if ($invoice->sync_status == Invoice::SYNC_SYNCING) {
             return;
         }
@@ -553,6 +557,7 @@ class InvoiceController extends AppBaseController
 
         $count = Invoice::whereIn('id', $ids)
             ->where('sync_status', '!=', Invoice::SYNC_SYNCING)
+            ->autoCountEligible() // test-account invoices are never sent
             ->update([
                 'sync_status' => Invoice::SYNC_PENDING,
                 'sync_error' => null,

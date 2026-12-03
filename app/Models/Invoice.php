@@ -100,12 +100,33 @@ class Invoice extends Model
             if (empty($invoice->customer_id)) {
                 return;
             }
+            if (self::isTestDriver($invoice->driver_id)) {
+                return; // test account: never sent to AutoCount
+            }
             $autoSync = \App\Models\Customer::whereKey($invoice->customer_id)
                 ->value('auto_sync_autocount');
             if ($autoSync) {
                 $invoice->sync_status = self::SYNC_PENDING;
             }
         });
+    }
+
+    /**
+     * Invoices that may go to AutoCount: everything except invoices made by a
+     * driver marked as a test account (Drivers > Test account).
+     */
+    public function scopeAutoCountEligible($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('invoices.driver_id')
+                ->orWhereNotIn('invoices.driver_id', \App\Models\Driver::where('test_account', true)->select('id'));
+        });
+    }
+
+    public static function isTestDriver($driverId)
+    {
+        return !empty($driverId)
+            && (bool) \App\Models\Driver::whereKey($driverId)->value('test_account');
     }
 
     public function customer()

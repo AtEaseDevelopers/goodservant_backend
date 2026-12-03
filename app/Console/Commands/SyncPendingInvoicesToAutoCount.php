@@ -20,7 +20,8 @@ class SyncPendingInvoicesToAutoCount extends Command
 
     public function handle()
     {
-        $eligible = Invoice::whereIn('sync_status', [Invoice::SYNC_NONE, Invoice::SYNC_FAILED]);
+        // Test-account drivers' invoices are never sent to AutoCount.
+        $eligible = Invoice::whereIn('sync_status', [Invoice::SYNC_NONE, Invoice::SYNC_FAILED])->autoCountEligible();
 
         if ($this->option('dry-run')) {
             $count = $eligible->count();

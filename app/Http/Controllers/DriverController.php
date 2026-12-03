@@ -85,6 +85,7 @@ class DriverController extends AppBaseController
         $input = $request->all();
         // Absent when nothing is picked; normalise so the array cast stores [].
         $input['debtor_types'] = $request->input('debtor_types', []);
+        $input['test_account'] = $request->has('test_account');
 
         $driver = $this->driverRepository->create($input);
 
@@ -202,6 +203,7 @@ class DriverController extends AppBaseController
         $input = $request->all();
         // Absent when nothing is picked; normalise so deselect-all clears it.
         $input['debtor_types'] = $request->input('debtor_types', []);
+        $input['test_account'] = $request->has('test_account');
 
         $driver = $this->driverRepository->update($input, $id);
 

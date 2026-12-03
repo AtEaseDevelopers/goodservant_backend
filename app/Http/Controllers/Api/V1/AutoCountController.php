@@ -413,6 +413,7 @@ class AutoCountController extends Controller
         if ($this->dryRun()) {
             $ids = Invoice::where('sync_status', Invoice::SYNC_PENDING)
                 ->where('status', '!=', Invoice::STATUS_VOIDED)
+                ->autoCountEligible()
                 ->orderBy('id')->limit(self::INVOICE_PULL_LIMIT)->pluck('id');
             $this->log($request, 'invoices/pending', 'DRYRUN', [
                 'would_claim' => $ids->all(),
@@ -442,6 +443,8 @@ class AutoCountController extends Controller
                 // Never push a cancelled invoice to AutoCount, even if it was
                 // queued (sync_status = pending) before being voided.
                 ->where('status', '!=', Invoice::STATUS_VOIDED)
+                // Never push a test-account driver's invoice either.
+                ->autoCountEligible()
                 ->orderBy('id')
                 ->limit(self::INVOICE_PULL_LIMIT)
                 ->lockForUpdate()

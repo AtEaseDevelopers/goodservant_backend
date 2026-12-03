@@ -45,6 +45,8 @@ class Driver extends Model
         // AutoCount Debtor Types this driver covers; drives auto-assignment of
         // matching customers (see App\Services\DebtorTypeAssignmentService).
         'debtor_types',
+        // Test account: its invoices are never sent to AutoCount.
+        'test_account',
     ];
 
     protected $hidden = [
@@ -70,6 +72,7 @@ class Driver extends Model
         'secondvaccine' => 'date:d-m-Y',
         'temperature' => 'float',
         'status' => 'integer',
+        'test_account' => 'boolean',
         'remark' => 'string',
         'session' => 'string',
         'trip_id' => 'integer',
