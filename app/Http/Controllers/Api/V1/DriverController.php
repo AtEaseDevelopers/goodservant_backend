@@ -863,6 +863,9 @@ class DriverController extends Controller
                     'trip_summary' => [
                         'trip_id' => $tripId,
                         'driver_name' => $driver->name,
+                        // Shown on the app's End Trip report (1.0.90+)
+                        'driver_code' => $driver->employeeid,
+                        'lorry_no' => optional($startTrip)->lorry_id ? \App\Models\Lorry::whereKey($startTrip->lorry_id)->value('lorryno') : null,
                         'start_time' => optional($startTrip)->getRawOriginal('date'),
                         'end_time' => $endTimeRaw,
                         'trip_duration' => $duration,
