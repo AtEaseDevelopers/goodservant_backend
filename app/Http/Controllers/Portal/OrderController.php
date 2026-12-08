@@ -66,7 +66,7 @@ class OrderController extends Controller
 
         return view('portal.order', [
             'customer' => $customer,
-            'products' => $page->items(),
+            'products' => $this->withPrices($page->items(), $customer->id),
             'hasMore'  => $page->hasMorePages(),
         ]);
     }
@@ -77,15 +77,31 @@ class OrderController extends Controller
      */
     public function products(Request $request)
     {
+        $customer = Auth::guard('customer')->user();
         $q = trim((string) $request->query('q', ''));
 
         $page = $this->pageOfProducts($q, (int) $request->query('page', 1));
 
         return response()->json([
-            'html'     => view('portal._products', ['products' => $page->items()])->render(),
+            'html'     => view('portal._products', ['products' => $this->withPrices($page->items(), $customer->id)])->render(),
             'hasMore'  => $page->hasMorePages(),
             'nextPage' => $page->currentPage() + 1,
         ]);
+    }
+
+    /**
+     * Tag each product in a batch with the price this customer pays
+     * (display_price). Same resolution as checkout (Product::priceForCustomer:
+     * special price -> the customer's price category -> base price), so the
+     * amount shown on the quantity keypad is exactly what the order will charge.
+     */
+    private function withPrices(array $products, int $customerId): array
+    {
+        foreach ($products as $product) {
+            $product->display_price = Product::priceForCustomer($product->id, $product->price, $customerId);
+        }
+
+        return $products;
     }
 
     /**

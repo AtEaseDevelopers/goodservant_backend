@@ -23,7 +23,7 @@
          data-endpoint="{{ route('portal.products') }}"
          data-next-page="2"
          data-has-more="{{ $hasMore ? '1' : '0' }}"
-         class="grid grid-cols-2 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+         class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 lg:gap-4">
         @include('portal._products', ['products' => $products])
     </div>
 
@@ -41,8 +41,56 @@
 
     {{-- Added-to-cart toast --}}
     <div id="cart-toast"
-         class="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 translate-y-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white opacity-0 shadow-lg transition-all duration-200 md:bottom-6">
+         class="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 translate-y-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white opacity-0 shadow-lg transition-all duration-200 md:bottom-6">
         Added to cart
+    </div>
+
+    {{-- App-style quantity keypad. Tapping a product opens this; type a quantity
+         and press OK to add that many to the cart. Hidden until a product is chosen. --}}
+    <div id="qty-modal" class="fixed inset-0 z-40 hidden">
+        <div id="qty-backdrop" class="absolute inset-0 bg-slate-900/40 transition-opacity"></div>
+
+        <div class="absolute inset-x-0 bottom-0 w-full bg-white shadow-xl
+                    sm:inset-0 sm:m-auto sm:h-max sm:max-w-sm sm:rounded-2xl">
+            {{-- Header: name + price, with a close (×) button on the left, like the app --}}
+            <div class="flex items-start gap-3 border-b border-slate-100 p-5">
+                <button type="button" id="qty-close" aria-label="Close"
+                        class="mt-0.5 shrink-0 text-slate-400 hover:text-slate-900">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                </button>
+                <div class="min-w-0 flex-1">
+                    <h2 id="qty-name" class="text-lg font-bold leading-snug text-slate-900"></h2>
+                    <p class="mt-1 text-sm text-slate-500">Price <span id="qty-price" class="font-medium text-slate-700"></span></p>
+                </div>
+            </div>
+
+            {{-- Quantity display --}}
+            <div class="px-5 pt-5">
+                <p class="text-sm text-slate-500">Quantity</p>
+                <div class="mt-1 flex items-center justify-between">
+                    <span id="qty-value" class="text-4xl font-bold tabular-nums text-slate-900">0</span>
+                    <button type="button" data-key="back" aria-label="Delete"
+                            class="qty-key flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9.75 14.25 12m0 0 2.25 2.25M14.25 12l2.25-2.25M14.25 12 12 14.25m-2.58 4.92-6.374-6.375a1.125 1.125 0 0 1 0-1.59L9.42 4.83c.21-.211.497-.33.795-.33H19.5a2.25 2.25 0 0 1 2.25 2.25v10.5a2.25 2.25 0 0 1-2.25 2.25h-9.284c-.298 0-.585-.119-.795-.33Z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            {{-- Keypad. Integer quantities only (the portal cart does not store
+                 fractional quantities), so the app's "." key is a Clear key here. --}}
+            <div class="grid grid-cols-3 gap-px border-t border-slate-100 bg-slate-100 sm:rounded-b-2xl sm:overflow-hidden">
+                @foreach (['1','2','3','4','5','6','7','8','9'] as $d)
+                    <button type="button" data-key="{{ $d }}"
+                            class="qty-key bg-white py-5 text-2xl font-medium text-slate-900 hover:bg-slate-50 active:bg-slate-100">{{ $d }}</button>
+                @endforeach
+                <button type="button" data-key="clear"
+                        class="qty-key bg-white py-5 text-base font-semibold text-slate-500 hover:bg-slate-50 active:bg-slate-100">Clear</button>
+                <button type="button" data-key="0"
+                        class="qty-key bg-white py-5 text-2xl font-medium text-slate-900 hover:bg-slate-50 active:bg-slate-100">0</button>
+                <button type="button" data-key="ok"
+                        class="qty-key bg-white py-5 text-lg font-bold text-emerald-600 hover:bg-slate-50 active:bg-slate-100 disabled:text-slate-300">OK</button>
+            </div>
+        </div>
     </div>
 @endsection
 
@@ -144,38 +192,7 @@
             });
         }
 
-        // --- Product card interactions (event-delegated so appended cards work) ---
-
-        // Quantity steppers
-        grid.addEventListener('click', function (e) {
-            var step = e.target.closest('.qty-step');
-            if (step) {
-                var input = step.parentElement.querySelector('.qty-input');
-                var val = (parseInt(input.value, 10) || 1) + parseInt(step.dataset.step, 10);
-                input.value = Math.max(1, val);
-                return;
-            }
-            var add = e.target.closest('.add-to-cart');
-            if (add) { handleAdd(add); }
-        });
-        // Keep the quantity field digits-only while typing.
-        grid.addEventListener('input', function (e) {
-            var input = e.target.closest('.qty-input');
-            if (input) {
-                var cleaned = input.value.replace(/\D+/g, '');
-                if (cleaned !== input.value) { input.value = cleaned; }
-            }
-        });
-        // Clamp to at least 1 once the field loses focus / changes.
-        grid.addEventListener('change', function (e) {
-            var input = e.target.closest('.qty-input');
-            if (input) {
-                var val = parseInt(input.value, 10);
-                input.value = (!val || val < 1) ? 1 : val;
-            }
-        });
-
-        // Add to cart
+        // --- Added-to-cart toast ---
         var toast = document.getElementById('cart-toast');
         var toastTimer;
         function showToast(msg) {
@@ -186,17 +203,84 @@
                 toast.classList.add('opacity-0', 'translate-y-2');
             }, 1500);
         }
-        function handleAdd(btn) {
-            if (btn.dataset.cooldown) { return; } // ignore rapid double-clicks
-            btn.dataset.cooldown = '1';
-            setTimeout(function () { delete btn.dataset.cooldown; }, 500);
 
-            var card = btn.closest('.product-card');
-            var qty = parseInt(card.querySelector('.qty-input').value, 10) || 1;
-            window.PortalCart.add(btn.dataset.id, qty, btn.dataset.name);
-            card.querySelector('.qty-input').value = 1;
-            showToast(qty + '× ' + btn.dataset.name + ' added to cart');
+        // --- Quantity keypad modal ---
+        var modal = document.getElementById('qty-modal');
+        var backdrop = document.getElementById('qty-backdrop');
+        var nameEl = document.getElementById('qty-name');
+        var priceEl = document.getElementById('qty-price');
+        var valueEl = document.getElementById('qty-value');
+        var okBtn = modal.querySelector('[data-key="ok"]');
+
+        var MAX_DIGITS = 5;         // keeps quantities sane (<= 99999)
+        var active = null;          // { id, name } of the product being added
+        var digits = '';            // typed quantity, digits only (no leading zeros kept)
+
+        function currentQty() { return parseInt(digits, 10) || 0; }
+
+        function render() {
+            valueEl.textContent = digits === '' ? '0' : digits;
+            okBtn.disabled = currentQty() < 1;
         }
+
+        function openModal(card) {
+            active = { id: card.dataset.id, name: card.dataset.name };
+            nameEl.textContent = card.dataset.name;
+            priceEl.textContent = 'RM ' + Number(card.dataset.price).toFixed(2);
+            digits = '';
+            render();
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+            active = null;
+        }
+
+        function confirmAdd() {
+            var qty = currentQty();
+            if (!active || qty < 1) { return; }
+            window.PortalCart.add(active.id, qty);
+            showToast(qty + '× ' + active.name + ' added to cart');
+            closeModal();
+        }
+
+        // Open the keypad when a product card is tapped.
+        grid.addEventListener('click', function (e) {
+            var card = e.target.closest('.product-card');
+            if (card) { openModal(card); }
+        });
+
+        // Keypad input (event-delegated over the modal).
+        modal.addEventListener('click', function (e) {
+            var key = e.target.closest('.qty-key');
+            if (!key) { return; }
+            var k = key.dataset.key;
+            if (k === 'ok') { confirmAdd(); return; }
+            if (k === 'clear') { digits = ''; render(); return; }
+            if (k === 'back') { digits = digits.slice(0, -1); render(); return; }
+            // a digit
+            if (digits.length < MAX_DIGITS) {
+                // Drop a leading zero so "0" + "5" becomes "5", not "05".
+                digits = (digits === '' && k === '0') ? '' : (digits + k);
+                render();
+            }
+        });
+
+        document.getElementById('qty-close').addEventListener('click', closeModal);
+        backdrop.addEventListener('click', closeModal);
+        document.addEventListener('keydown', function (e) {
+            if (modal.classList.contains('hidden')) { return; }
+            if (e.key === 'Escape') { closeModal(); }
+            else if (e.key === 'Enter') { confirmAdd(); }
+            else if (e.key === 'Backspace') { digits = digits.slice(0, -1); render(); }
+            else if (/^[0-9]$/.test(e.key) && digits.length < MAX_DIGITS) {
+                digits = (digits === '' && e.key === '0') ? '' : (digits + e.key);
+                render();
+            }
+        });
 
         updateEmptyState();
     })();
