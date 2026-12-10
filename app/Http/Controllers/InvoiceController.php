@@ -821,7 +821,8 @@ class InvoiceController extends AppBaseController
             }
 
             if($function == 'download'){
-                return $pdf->download('download.pdf');
+                $name = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) Invoice::whereKey($id)->value('invoiceno'));
+                return $pdf->download(($name !== '' ? $name : 'invoice') . '.pdf');
             }elseif($function == 'view'){
                 return $pdf->stream('view.pdf');
             }

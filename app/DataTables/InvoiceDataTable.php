@@ -39,7 +39,13 @@ class InvoiceDataTable extends DataTable
             return number_format(abs((float) $invoice->invoicedetail->where('product_id', $discountProductId)->sum('totalprice')), 2, '.', '');
         });
 
-        return $dataTable->addColumn('action', 'invoices.datatables_actions');
+        return $dataTable->addColumn('action', function ($invoice) {
+            return view('invoices.datatables_actions', [
+                'id' => $invoice->id,
+                'sync_status' => $invoice->sync_status,
+                'whatsapp' => \App\Support\InvoiceWhatsApp::link($invoice),
+            ])->render();
+        });
     }
 
     /**
