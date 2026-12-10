@@ -70,10 +70,20 @@ class InvoicePdf
             $contentHeightPt = $tableHeaderHeightPt + ($doRowCount * $rowHeightPt) + $footerHeightPt;
             $totalPages = max(1, (int) ceil($contentHeightPt / $pageUsableHeightPt));
 
+            // Combined invoice (2+ DOs): a DO Summary List on its own page(s)
+            // at the end, so the customer can see the products of each DO.
+            $doSummary = self::doSummary($invoice, $discountProductId);
+            if ($doSummary !== null) {
+                $chunks = count($doSummary['productChunks']);
+                $summaryHeightPt = 30 + $chunks * (40 + (count($doSummary['rows']) + 1) * 18 + 14);
+                $totalPages += max(1, (int) ceil($summaryHeightPt / $pageUsableHeightPt));
+            }
+
             return Pdf::loadView('invoices.print_converted', [
                 'invoice' => $invoice,
                 'sourceDoNo' => $sourceDoNo,
                 'totalPages' => $totalPages,
+                'doSummary' => $doSummary,
             ])->setPaper('a4', 'portrait')->setOptions($options, true);
         }
 
@@ -92,5 +102,62 @@ class InvoicePdf
                 ->setPaper([0, 0, 300, $pageHeight], 'portrait')
                 ->setOptions($options, true);
         }, $height);
+    }
+    /** Products per summary table; more products continue in another table. */
+    const DO_SUMMARY_COLUMNS = 7;
+
+    /**
+     * DO Summary List for an invoice combined from 2+ Delivery Orders: one row
+     * per DO (date, D/O no.), one column per product, cells = quantity, and a
+     * total row. Null for invoices made from a single DO.
+     */
+    public static function doSummary(Invoice $invoice, $discountProductId): ?array
+    {
+        $lines = $invoice->invoicedetail->filter(function ($line) use ($discountProductId) {
+            return $line->deliveryorder_id && (int) $line->product_id !== (int) $discountProductId;
+        });
+        if ($lines->pluck('deliveryorder_id')->unique()->count() < 2) {
+            return null;
+        }
+
+        $products = [];
+        $rows = [];
+        $totals = [];
+        foreach ($lines as $line) {
+            $pid = (int) $line->product_id;
+            if (!isset($products[$pid])) {
+                $products[$pid] = [
+                    'name' => optional($line->product)->name ?? '-',
+                    'sequence' => (int) (optional($line->product)->sequence ?? 0),
+                ];
+            }
+            $doId = (int) $line->deliveryorder_id;
+            if (!isset($rows[$doId])) {
+                $rawDate = optional($line->deliveryorder)->getRawOriginal('date');
+                $rows[$doId] = [
+                    'sort' => ($rawDate ?: '9999') . '|' . (optional($line->deliveryorder)->dono ?? ''),
+                    'date' => $rawDate ? date('d/m/Y', strtotime($rawDate)) : '-',
+                    'dono' => optional($line->deliveryorder)->dono ?? '-',
+                    'qty' => [],
+                ];
+            }
+            $rows[$doId]['qty'][$pid] = ($rows[$doId]['qty'][$pid] ?? 0) + (float) $line->quantity;
+            $totals[$pid] = ($totals[$pid] ?? 0) + (float) $line->quantity;
+        }
+
+        uasort($products, function ($a, $b) {
+            return [$a['sequence'], $a['name']] <=> [$b['sequence'], $b['name']];
+        });
+        usort($rows, function ($a, $b) {
+            return strcmp($a['sort'], $b['sort']);
+        });
+
+        return [
+            'productChunks' => array_chunk(array_map(function ($p) {
+                return $p['name'];
+            }, $products), self::DO_SUMMARY_COLUMNS, true),
+            'rows' => $rows,
+            'totals' => $totals,
+        ];
     }
 }

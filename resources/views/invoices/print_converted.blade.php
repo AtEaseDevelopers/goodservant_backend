@@ -67,6 +67,16 @@
         .notes { font-size: 10px; margin-top: 8px; }
         .signature-line { margin-top: 60px; border-top: 1px solid #000; width: 220px; font-size: 10px; font-weight: bold; text-align: center; padding-top: 2px; }
         .page-current:before { content: counter(page); }
+        .do-summary { page-break-before: always; }
+        .do-summary-title { font-size: 14px; font-weight: bold; text-align: center; margin-bottom: 6px; }
+        .do-summary table { margin-bottom: 14px; }
+        .do-summary th, .do-summary td { border: 1px solid #000; padding: 3px 4px; font-size: 10px; }
+        .do-summary th { text-align: center; font-weight: bold; }
+        .do-summary .col-date { width: 50px; white-space: nowrap; }
+        .do-summary .col-do { width: 82px; }
+        .do-summary .col-product { width: 52px; }
+        .do-summary .qty { text-align: right; }
+        .do-summary .total-row td { font-weight: bold; }
     </style>
 </head>
 <body>
@@ -185,5 +195,48 @@
 
         <div class="signature-line">Authorised Signature</div>
     </div>
+
+    @if(!empty($doSummary))
+    @php
+        $fmtQty = function ($q) {
+            return rtrim(rtrim(number_format((float) $q, 2, '.', ','), '0'), '.');
+        };
+    @endphp
+    {{-- DO Summary List: the products of each Delivery Order in this invoice. --}}
+    <div class="do-summary">
+        <p class="do-summary-title">DO Summary List</p>
+        @foreach($doSummary['productChunks'] as $products)
+        {{-- Same column widths in every table; a table with fewer products is narrower. --}}
+        <table style="width: {{ round((140 + count($products) * 55) / 535 * 100, 2) }}%;">
+            <thead>
+                <tr>
+                    <th class="col-date">Date</th>
+                    <th class="col-do">D/O No.</th>
+                    @foreach($products as $name)
+                    <th class="col-product" style="font-family: notosanssc, DejaVu Sans, sans-serif;">{{ $name }}</th>
+                    @endforeach
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($doSummary['rows'] as $row)
+                <tr>
+                    <td class="col-date">{{ $row['date'] }}</td>
+                    <td class="col-do">{{ $row['dono'] }}</td>
+                    @foreach($products as $pid => $name)
+                    <td class="qty">{{ isset($row['qty'][$pid]) ? $fmtQty($row['qty'][$pid]) : '' }}</td>
+                    @endforeach
+                </tr>
+                @endforeach
+                <tr class="total-row">
+                    <td colspan="2">Total</td>
+                    @foreach($products as $pid => $name)
+                    <td class="qty">{{ $fmtQty($doSummary['totals'][$pid] ?? 0) }}</td>
+                    @endforeach
+                </tr>
+            </tbody>
+        </table>
+        @endforeach
+    </div>
+    @endif
 </body>
 </html>
