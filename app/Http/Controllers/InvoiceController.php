@@ -810,6 +810,32 @@ class InvoiceController extends AppBaseController
         return view('invoices.print');
     }
 
+    /**
+     * Invoice PDF from the link sent to the customer on WhatsApp
+     * (/inv/{id}-{key}). No login; the key must match the invoice id.
+     * Cancelled invoices are not shown.
+     */
+    public function publicPdf($key)
+    {
+        $id = \App\Support\InvoiceWhatsApp::idFromKey((string) $key);
+        if ($id === null) {
+            abort(404);
+        }
+
+        $invoice = Invoice::where('id', $id)->first(['id', 'invoiceno', 'status']);
+        if (!$invoice || (int) $invoice->status === Invoice::STATUS_VOIDED) {
+            abort(404);
+        }
+
+        $pdf = InvoicePdf::render($id);
+        if (empty($pdf)) {
+            abort(404);
+        }
+
+        $name = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $invoice->invoiceno);
+        return $pdf->stream(($name !== '' ? $name : 'invoice') . '.pdf');
+    }
+
     public function getInvoiceViewPDF($id,$function)
     {
         $id = Crypt::decrypt($id);

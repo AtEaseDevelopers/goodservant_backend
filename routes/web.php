@@ -32,6 +32,11 @@ Route::get('/git-pull', [DeployWebhookController::class, 'pull']);
 Route::get('/migrate', [DeployWebhookController::class, 'migrate']);
 Route::get('/api', [ApiDocsController::class, 'index']);
 
+// Invoice PDF link sent to customers on WhatsApp (no login; keyed link).
+Route::get('/inv/{key}', [App\Http\Controllers\InvoiceController::class, 'publicPdf'])
+    ->middleware('throttle:30,1')
+    ->name('invoice.public');
+
 // Route::get('/', function () {
 //     return view('welcome');
 // });

@@ -7,17 +7,10 @@
        <i class="fa fa-eye"></i>
     </a>
     @if(!empty($whatsapp))
-    {{-- Opens the customer's WhatsApp chat with the invoice message typed in,
-         and downloads the invoice PDF to drop into the chat (WhatsApp does
-         not let a website attach the file itself). --}}
+    {{-- Opens the customer's WhatsApp chat with a message holding the
+         invoice PDF link. Hidden when the customer has no phone number. --}}
     <a href="{{ $whatsapp }}" class='btn btn-ghost-success' target="_blank" rel="noopener"
-       title="WhatsApp the customer (the invoice PDF downloads to attach)"
-       onclick="var d=document.createElement('a');d.href='{{ route('invoice.print', ['id' => encrypt($id), 'function' => 'download']) }}';d.download='';document.body.appendChild(d);d.click();d.remove();">
-       <i class="fa fa-whatsapp" style="color: #25D366; font-size: 1.15em;"></i>
-    </a>
-    @else
-    {{-- No phone number on the customer: open WhatsApp Web. --}}
-    <a href="https://web.whatsapp.com/" class='btn btn-ghost-success' target="_blank" rel="noopener" title="Open WhatsApp Web (no phone number on this customer)">
+       title="WhatsApp the invoice link to the customer">
        <i class="fa fa-whatsapp" style="color: #25D366; font-size: 1.15em;"></i>
     </a>
     @endif
