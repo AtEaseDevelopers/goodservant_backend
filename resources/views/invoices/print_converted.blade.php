@@ -6,7 +6,7 @@
     <style>
         @include('pdf.cjk_font')
         @page {
-            margin-top: 240px;
+            margin-top: 30px;
             margin-bottom: 60px;
             margin-left: 30px;
             margin-right: 30px;
@@ -19,12 +19,9 @@
         table { width: 100%; border-collapse: collapse; }
         .ta-r { text-align: right; }
         .ta-c { text-align: center; }
-        .header {
-            position: fixed;
-            top: -240px;
-            left: 0;
-            right: 0;
-        }
+        /* Letterhead and customer box print once, at the top of page 1 (the
+           DO Summary List page starts without them). */
+        .header { margin-bottom: 10px; }
         .letterhead p { text-align: center; font-size: 14px; }
         .letterhead .company-name { font-size: 22px; font-weight: bold; }
         .letterhead .company-name .reg-no { font-size: 14px; font-weight: normal; }
@@ -68,7 +65,8 @@
         .signature-line { margin-top: 60px; border-top: 1px solid #000; width: 220px; font-size: 10px; font-weight: bold; text-align: center; padding-top: 2px; }
         .page-current:before { content: counter(page); }
         .do-summary { page-break-before: always; }
-        .do-summary-title { font-size: 14px; font-weight: bold; text-align: center; margin-bottom: 6px; }
+        .do-summary-title { font-size: 14px; font-weight: bold; text-align: center; margin-bottom: 2px; }
+        .do-summary-ref { font-size: 10.5px; text-align: center; margin-bottom: 8px; font-family: notosanssc, DejaVu Sans, sans-serif; }
         .do-summary table { margin-bottom: 14px; }
         .do-summary th, .do-summary td { border: 1px solid #000; padding: 3px 4px; font-size: 10px; }
         .do-summary th { text-align: center; font-weight: bold; }
@@ -205,6 +203,7 @@
     {{-- DO Summary List: the products of each Delivery Order in this invoice. --}}
     <div class="do-summary">
         <p class="do-summary-title">DO Summary List</p>
+        <p class="do-summary-ref">Invoice No. : {{ $invoice['invoiceno'] ?? '-' }} &nbsp;&nbsp; {{ $invoice['customer']['company'] ?? '' }}</p>
         @foreach($doSummary['productChunks'] as $products)
         {{-- Same column widths in every table; a table with fewer products is narrower. --}}
         <table style="width: {{ round((140 + count($products) * 55) / 535 * 100, 2) }}%;">
