@@ -55,9 +55,13 @@
             font-size: 10.5px;
             vertical-align: top;
         }
-        .item-table .col-do { width: 45%; }
-        .item-table .col-date { width: 25%; }
-        .item-table .col-total { width: 30%; text-align: right; }
+        .item-table .col-no { width: 8%; text-align: center; }
+        .item-table .col-desc { width: 47%; }
+        .item-table .col-qty { width: 12%; text-align: center; }
+        .item-table .col-price { width: 15%; text-align: right; }
+        .item-table .col-total { width: 18%; text-align: right; }
+        .item-table thead th.col-no, .item-table thead th.col-qty { text-align: center; }
+        .item-table thead th.col-price, .item-table thead th.col-total { text-align: right; }
         .footer-block { margin-top: 10px; }
         .amount-words-row td { border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 4px; vertical-align: top; }
         .total-box { border: 1px solid #000; padding: 4px 8px; font-weight: bold; }
@@ -120,8 +124,10 @@
     <table class="item-table">
         <thead>
             <tr>
-                <th class="col-date">Date</th>
-                <th class="col-do">D/O No.</th>
+                <th class="col-no">Item</th>
+                <th class="col-desc">Description</th>
+                <th class="col-qty">Qty</th>
+                <th class="col-price">U/ Price<br>RM</th>
                 <th class="col-total">Total<br>RM</th>
             </tr>
         </thead>
@@ -131,8 +137,9 @@
                 // The discount is a negative line on a hidden product: listed under the total box instead.
                 $discountProductId = \App\Support\InvoiceDiscount::productId();
                 $discountAmount = 0;
-                $doRows = [];
-                $doDates = [];
+                // One line per product (and price), added up across all the
+                // DOs; the DO Summary List page shows each DO's quantities.
+                $itemRows = [];
             @endphp
             @foreach ($invoice['invoicedetail'] as $invoicedetail)
                 @if((int) ($invoicedetail['product_id'] ?? 0) === $discountProductId)
@@ -140,22 +147,34 @@
                     @continue
                 @endif
                 @php
-                    $totalamount = ($totalamount ?? 0) + $invoicedetail['totalprice'];
-                    $doNo = $invoicedetail['deliveryorder']['dono'] ?? '-';
-                    if (!isset($doRows[$doNo])) {
-                        $doRows[$doNo] = 0;
-                        // The DO's own date, in its own column.
-                        $rawDoDate = optional($invoicedetail->deliveryorder)->getRawOriginal('date');
-                        $doDates[$doNo] = $rawDoDate ? date('d-m-Y', strtotime($rawDoDate)) : null;
+                    $totalamount += $invoicedetail['totalprice'];
+                    $key = (int) $invoicedetail['product_id'] . '|' . number_format((float) $invoicedetail['price'], 4, '.', '');
+                    if (!isset($itemRows[$key])) {
+                        $itemRows[$key] = [
+                            'name' => optional($invoicedetail->product)->name ?? '-',
+                            'sequence' => (int) (optional($invoicedetail->product)->sequence ?? 0),
+                            'price' => (float) $invoicedetail['price'],
+                            'qty' => 0,
+                            'total' => 0,
+                        ];
                     }
-                    $doRows[$doNo] += $invoicedetail['totalprice'];
+                    $itemRows[$key]['qty'] += (float) $invoicedetail['quantity'];
+                    $itemRows[$key]['total'] += (float) $invoicedetail['totalprice'];
                 @endphp
             @endforeach
-            @foreach ($doRows as $doNo => $doTotal)
+            @php
+                uasort($itemRows, function ($a, $b) {
+                    return [$a['sequence'], $a['name'], $a['price']] <=> [$b['sequence'], $b['name'], $b['price']];
+                });
+                $lineNo = 0;
+            @endphp
+            @foreach ($itemRows as $row)
                 <tr>
-                    <td class="col-date">{{ $doDates[$doNo] ?? '-' }}</td>
-                    <td class="col-do">{{ $doNo }}</td>
-                    <td class="col-total">{{ number_format($doTotal, 2) }}</td>
+                    <td class="col-no">{{ ++$lineNo }}.</td>
+                    <td class="col-desc">{{ $row['name'] }}</td>
+                    <td class="col-qty">{{ rtrim(rtrim(number_format($row['qty'], 2, '.', ','), '0'), '.') }}</td>
+                    <td class="col-price">{{ number_format($row['price'], 2) }}</td>
+                    <td class="col-total">{{ number_format($row['total'], 2) }}</td>
                 </tr>
             @endforeach
         </tbody>

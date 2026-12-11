@@ -64,7 +64,10 @@ class InvoicePdf
                 ->filter(function ($line) use ($discountProductId) {
                     return (int) ($line->product_id ?? 0) !== (int) $discountProductId;
                 })
-                ->pluck('deliveryorder_id')
+                // one printed line per product and price (added up across DOs)
+                ->map(function ($line) {
+                    return (int) $line->product_id . '|' . (float) $line->price;
+                })
                 ->unique()
                 ->count();
             $contentHeightPt = $tableHeaderHeightPt + ($doRowCount * $rowHeightPt) + $footerHeightPt;
