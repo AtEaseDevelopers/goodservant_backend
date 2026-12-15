@@ -43,7 +43,8 @@ class Product extends Model
         'type',
         'type_id',
         'classification_code',
-        'sequence'
+        'sequence',
+        'portal_hidden'
 
     ];
 
@@ -76,6 +77,7 @@ class Product extends Model
         'type_id' => 'integer',
         'classification_code' => 'string',
         'sequence' => 'integer',
+        'portal_hidden' => 'boolean',
 
     ];
 
@@ -115,6 +117,28 @@ class Product extends Model
     public function productTypes()
     {
         return $this->belongsToMany(\App\Models\ProductType::class, 'product_product_type', 'product_id', 'product_type_id');
+    }
+
+    /** Customers who do not see this product on the Customer Ordering Page. */
+    public function portalHiddenCustomers()
+    {
+        return $this->belongsToMany(\App\Models\Customer::class, 'product_portal_hidden_customers', 'product_id', 'customer_id');
+    }
+
+    /**
+     * Products this customer may see and order on the Customer Ordering Page:
+     * active, not hidden from everyone, not hidden from this customer.
+     * Drivers are not affected.
+     */
+    public function scopeOrderableInPortalBy($query, $customerId)
+    {
+        return $query->where('products.status', 1)
+            ->where('products.portal_hidden', false)
+            ->whereNotIn('products.id', function ($sub) use ($customerId) {
+                $sub->select('product_id')
+                    ->from('product_portal_hidden_customers')
+                    ->where('customer_id', $customerId);
+            });
     }
 
     /**

@@ -17,7 +17,8 @@
 </head>
 <body class="h-full bg-slate-50 text-slate-900 antialiased">
 @php($navActive = $navActive ?? 'order')
-@php($cartCount = (int) \App\Models\CartItem::where('customer_id', optional(Auth::guard('customer')->user())->id)->sum('quantity'))
+@php($cartCustomerId = optional(Auth::guard('customer')->user())->id)
+@php($cartCount = (int) \App\Models\CartItem::where('customer_id', $cartCustomerId)->whereHas('product', fn ($q) => $q->orderableInPortalBy($cartCustomerId))->sum('quantity'))
 <div class="min-h-full pb-20 md:pb-0">
     {{-- Top navigation --}}
     <header class="sticky top-0 z-20 border-b border-slate-200 bg-white">

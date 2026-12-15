@@ -68,6 +68,34 @@
         0 => __('products.unactive'),
     ], null, ['class' => 'form-control']) }}
 </div>
+
+<!-- Customer Ordering Page (portal) visibility -->
+@php
+    $hiddenCustomerIds = !empty($product) ? $product->portalHiddenCustomers()->pluck('customers.id')->all() : [];
+    $hiddenCustomerOptions = \App\Models\Customer::query()
+        ->where(function ($query) use ($hiddenCustomerIds) {
+            $query->where('status', 1);
+            if ($hiddenCustomerIds !== []) {
+                $query->orWhereIn('id', $hiddenCustomerIds);
+            }
+        })
+        ->orderBy('company')
+        ->get(['id', 'code', 'company'])
+        ->mapWithKeys(fn ($c) => [$c->id => trim($c->code . ' - ' . $c->company, ' -')]);
+@endphp
+<div class="form-group col-sm-6">
+    {!! Form::label('portal_hidden', 'Customer Ordering Page') !!}
+    {{ Form::select('portal_hidden', [
+        0 => 'Shown to customers',
+        1 => 'Hidden from all customers',
+    ], null, ['class' => 'form-control', 'id' => 'portal_hidden']) }}
+    <small class="form-text text-muted">Only the customers' ordering page. Drivers still see and sell this product.</small>
+</div>
+<div class="form-group col-sm-6" id="portalHiddenCustomersGroup">
+    {!! Form::label('portal_hidden_customer_ids', 'Hide from these customers') !!}
+    {!! Form::select('portal_hidden_customer_ids[]', $hiddenCustomerOptions, old('portal_hidden_customer_ids', $hiddenCustomerIds), ['class' => 'selectpicker form-control', 'multiple' => true, 'data-live-search' => 'true', 'data-actions-box' => 'true', 'data-selected-text-format' => 'count > 3', 'title' => 'No customers (shown to everyone)']) !!}
+    <small class="form-text text-muted">These customers will not see this product. Everyone else still does.</small>
+</div>
 @einvoice
 <!-- Classification Code Field -->
 <div class="form-group col-sm-6">
@@ -114,6 +142,12 @@
             if ($.fn.selectpicker) {
                 $('.selectpicker').selectpicker({ size: 10 });
             }
+            // "Hidden from all customers" makes the per-customer list moot.
+            function togglePortalHiddenCustomers() {
+                $('#portalHiddenCustomersGroup').toggle($('#portal_hidden').val() !== '1');
+            }
+            $('#portal_hidden').on('change', togglePortalHiddenCustomers);
+            togglePortalHiddenCustomers();
             HideLoad();
         });
         document.getElementById('imageInput').addEventListener('change', function(e) {

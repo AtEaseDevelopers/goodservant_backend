@@ -97,9 +97,12 @@ class ProductController extends AppBaseController
         $typeIds = $this->productTypeIds($request);
         $input['type_id'] = $typeIds[0];
         unset($input['type_ids']);
+        $input['portal_hidden'] = $request->boolean('portal_hidden');
+        unset($input['portal_hidden_customer_ids']);
 
         $product = $this->productRepository->create($input);
         $product->productTypes()->sync($typeIds);
+        $product->portalHiddenCustomers()->sync($this->portalHiddenCustomerIds($request));
 
         Flash::success($input['code'].__('products.saved_successfully'));
 
@@ -259,9 +262,12 @@ class ProductController extends AppBaseController
         $typeIds = $this->productTypeIds($request);
         $input['type_id'] = $typeIds[0];
         unset($input['type_ids']);
+        $input['portal_hidden'] = $request->boolean('portal_hidden');
+        unset($input['portal_hidden_customer_ids']);
 
         $product = $this->productRepository->update($input, $id);
         $product->productTypes()->sync($typeIds);
+        $product->portalHiddenCustomers()->sync($this->portalHiddenCustomerIds($request));
 
         Flash::success($product->code.__('products.updated_successfully'));
 
@@ -396,6 +402,14 @@ class ProductController extends AppBaseController
     private function productTypeIds(Request $request): array
     {
         return array_values(array_unique(array_map('intval', (array) $request->input('type_ids', []))));
+    }
+
+    /** Customers chosen to not see this product on the Customer Ordering Page (existing ones only). */
+    private function portalHiddenCustomerIds(Request $request): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) $request->input('portal_hidden_customer_ids', [])))));
+
+        return $ids === [] ? [] : \App\Models\Customer::whereIn('id', $ids)->pluck('id')->all();
     }
 
     protected function getClassificationOptions()

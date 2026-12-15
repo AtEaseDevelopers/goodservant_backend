@@ -37,7 +37,7 @@ class CartController extends Controller
         $productId = (int) $request->input('product_id');
         $qty = max(1, (int) $request->input('quantity', 1));
 
-        if (!Product::where('status', 1)->whereKey($productId)->exists()) {
+        if (!Product::orderableInPortalBy($customer->id)->whereKey($productId)->exists()) {
             return response()->json(['ok' => false, 'message' => 'This product is not available.'], 422);
         }
 
@@ -107,8 +107,16 @@ class CartController extends Controller
             $items = CartItem::where('customer_id', $customer->id)
                 ->lockForUpdate()
                 ->with('product')
-                ->get()
-                ->filter(fn ($item) => $item->product && (int) $item->product->status === 1)
+                ->get();
+
+            // Only products this customer may still order: a product made
+            // inactive or hidden from them after it went into the cart is
+            // left out of the order.
+            $orderable = Product::orderableInPortalBy($customer->id)
+                ->whereIn('id', $items->pluck('product_id'))
+                ->pluck('id')
+                ->all();
+            $items = $items->filter(fn ($item) => $item->product && in_array($item->product_id, $orderable))
                 ->values();
 
             if ($items->isEmpty()) {
@@ -157,11 +165,11 @@ class CartController extends Controller
         ]);
     }
 
-    /** The customer's cart, limited to still-active products, with product loaded. */
+    /** The customer's cart, limited to products they may still order, with product loaded. */
     private function activeItems(int $customerId)
     {
         return CartItem::where('customer_id', $customerId)
-            ->whereHas('product', fn ($q) => $q->where('status', 1))
+            ->whereHas('product', fn ($q) => $q->orderableInPortalBy($customerId))
             ->with('product')
             ->orderBy('id')
             ->get();
@@ -170,6 +178,8 @@ class CartController extends Controller
     /** Total item quantity in the cart (for the nav badge). */
     private function cartCount(int $customerId): int
     {
-        return (int) CartItem::where('customer_id', $customerId)->sum('quantity');
+        return (int) CartItem::where('customer_id', $customerId)
+            ->whereHas('product', fn ($q) => $q->orderableInPortalBy($customerId))
+            ->sum('quantity');
     }
 }

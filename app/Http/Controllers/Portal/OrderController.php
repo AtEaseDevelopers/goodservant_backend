@@ -62,7 +62,7 @@ class OrderController extends Controller
     {
         $customer = Auth::guard('customer')->user();
 
-        $page = $this->pageOfProducts('');
+        $page = $this->pageOfProducts($customer->id, '');
 
         return view('portal.order', [
             'customer' => $customer,
@@ -80,7 +80,7 @@ class OrderController extends Controller
         $customer = Auth::guard('customer')->user();
         $q = trim((string) $request->query('q', ''));
 
-        $page = $this->pageOfProducts($q, (int) $request->query('page', 1));
+        $page = $this->pageOfProducts($customer->id, $q, (int) $request->query('page', 1));
 
         return response()->json([
             'html'     => view('portal._products', ['products' => $this->withPrices($page->items(), $customer->id)])->render(),
@@ -105,12 +105,13 @@ class OrderController extends Controller
     }
 
     /**
-     * Active products in the admin-arranged order, one PER_PAGE batch,
-     * optionally filtered by name.
+     * Products this customer may order (active, not hidden from the portal
+     * for everyone or for them), in the admin-arranged order, one PER_PAGE
+     * batch, optionally filtered by name.
      */
-    private function pageOfProducts(string $q, int $page = 1)
+    private function pageOfProducts(int $customerId, string $q, int $page = 1)
     {
-        $query = Product::where('status', 1);
+        $query = Product::orderableInPortalBy($customerId);
 
         if ($q !== '') {
             $query->where('name', 'like', '%' . $q . '%');
