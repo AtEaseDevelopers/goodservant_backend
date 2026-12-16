@@ -692,6 +692,9 @@ class DriverController extends Controller
                         $endbalance->quantity = 0;
                         $endbalance->save();
                     }
+                    // Invoices of this trip for "Auto sync to AutoCount"
+                    // customers go to AutoCount now that the trip is over.
+                    Invoice::queueEndedTrip($driver->id, $trip->id, $trip->getRawOriginal('date'));
                     Driver::where('id', $driver->id)->update(['trip_id' => null, 'lorry_id' => null]);
                     DB::commit();
                     return response()->json([
