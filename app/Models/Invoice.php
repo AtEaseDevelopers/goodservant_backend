@@ -103,13 +103,6 @@ class Invoice extends Model
             if (self::isTestDriver($invoice->driver_id)) {
                 return; // test account: never sent to AutoCount
             }
-            if (!empty($invoice->driver_id)) {
-                // A driver's invoice waits until the driver ends the trip
-                // (queueEndedTrip), so it can still be cancelled or fixed
-                // during the trip. Invoices made outside a trip go with the
-                // nightly sync. Only office-made invoices go straight away.
-                return;
-            }
             $autoSync = \App\Models\Customer::whereKey($invoice->customer_id)
                 ->value('auto_sync_autocount');
             if ($autoSync) {
@@ -128,29 +121,6 @@ class Invoice extends Model
             $q->whereNull('invoices.driver_id')
                 ->orWhereNotIn('invoices.driver_id', \App\Models\Driver::where('test_account', true)->select('id'));
         });
-    }
-
-    /**
-     * End Trip: queue for AutoCount the driver's invoices made since the trip
-     * started, for customers with "Auto sync to AutoCount" ticked. Cancelled
-     * invoices, ones already queued or sent, and test accounts are skipped.
-     * Returns how many were queued.
-     */
-    public static function queueEndedTrip($driverId, $tripId, $tripStartedAt): int
-    {
-        if (empty($driverId) || self::isTestDriver($driverId)) {
-            return 0;
-        }
-
-        return self::where('driver_id', $driverId)
-            ->where('sync_status', self::SYNC_NONE)
-            ->where('status', '!=', self::STATUS_VOIDED)
-            ->where(function ($q) use ($tripId, $tripStartedAt) {
-                $q->where('trip_id', $tripId)
-                    ->orWhere('created_at', '>=', $tripStartedAt);
-            })
-            ->whereIn('customer_id', \App\Models\Customer::where('auto_sync_autocount', true)->select('id'))
-            ->update(['sync_status' => self::SYNC_PENDING]);
     }
 
     public static function isTestDriver($driverId)
