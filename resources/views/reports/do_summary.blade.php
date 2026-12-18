@@ -19,7 +19,7 @@
                             <form method="POST" action="{{ route('reports.do-summary.show') }}">
                                 @csrf
                                 <div class="row">
-                                    <div class="form-group col-sm-4">
+                                    <div class="form-group col-sm-3">
                                         <label>Customer <span class="text-danger">*</span></label>
                                         <select name="customer_id" class="form-control" required>
                                             <option value="">Select customer</option>
@@ -28,13 +28,23 @@
                                             @endforeach
                                         </select>
                                     </div>
-                                    <div class="form-group col-sm-3">
-                                        <label>DO date from <span class="text-danger">*</span></label>
-                                        <input type="date" name="date_from" class="form-control" value="{{ old('date_from', $dateFrom) }}" required>
+                                    <div class="form-group col-sm-2">
+                                        <label>Period</label>
+                                        <select id="do-summary-period" class="form-control">
+                                            <option value="">Choose dates</option>
+                                            <option value="this-week">This week</option>
+                                            <option value="last-week">Last week</option>
+                                            <option value="this-month">This month</option>
+                                            <option value="last-month">Last month</option>
+                                        </select>
                                     </div>
-                                    <div class="form-group col-sm-3">
+                                    <div class="form-group col-sm-2">
+                                        <label>DO date from <span class="text-danger">*</span></label>
+                                        <input type="date" id="do-summary-from" name="date_from" class="form-control" value="{{ old('date_from', $dateFrom) }}" required>
+                                    </div>
+                                    <div class="form-group col-sm-2">
                                         <label>DO date to <span class="text-danger">*</span></label>
-                                        <input type="date" name="date_to" class="form-control" value="{{ old('date_to', $dateTo) }}" required>
+                                        <input type="date" id="do-summary-to" name="date_to" class="form-control" value="{{ old('date_to', $dateTo) }}" required>
                                     </div>
                                     <div class="form-group col-sm-2 d-flex align-items-end">
                                         <button type="submit" class="btn btn-primary mb-3">
@@ -53,7 +63,7 @@
                                         <input type="hidden" name="customer_id" value="{{ $customerId }}">
                                         <input type="hidden" name="date_from" value="{{ $dateFrom }}">
                                         <input type="hidden" name="date_to" value="{{ $dateTo }}">
-                                        <p class="text-muted">Tick the delivery orders to include, then export. Each selected DO is listed with its product lines.</p>
+                                        <p class="text-muted">Tick the delivery orders to include, then export. The PDF is the DO Summary List: one row per DO, one column per product, with a total row.</p>
                                         <button type="submit" class="btn btn-success mb-3">
                                             <i class="fa fa-file-pdf-o"></i> Export PDF
                                         </button>
@@ -112,6 +122,37 @@
 <script>
 $(document).ready(function () {
     HideLoad();
+
+    // Period shortcuts: weeks run Monday to Sunday.
+    function ymd(d) {
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    $('#do-summary-period').on('change', function () {
+        var today = new Date(), from, to;
+        today.setHours(0, 0, 0, 0);
+        var monday = new Date(today);
+        monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+        switch (this.value) {
+            case 'this-week':
+                from = monday; to = new Date(monday); to.setDate(monday.getDate() + 6); break;
+            case 'last-week':
+                from = new Date(monday); from.setDate(monday.getDate() - 7);
+                to = new Date(monday); to.setDate(monday.getDate() - 1); break;
+            case 'this-month':
+                from = new Date(today.getFullYear(), today.getMonth(), 1);
+                to = new Date(today.getFullYear(), today.getMonth() + 1, 0); break;
+            case 'last-month':
+                from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+                to = new Date(today.getFullYear(), today.getMonth(), 0); break;
+            default:
+                return;
+        }
+        $('#do-summary-from').val(ymd(from));
+        $('#do-summary-to').val(ymd(to));
+    });
+    $('#do-summary-from, #do-summary-to').on('change', function () {
+        $('#do-summary-period').val('');
+    });
 });
 </script>
 @endpush

@@ -163,4 +163,58 @@ class InvoicePdf
             'totals' => $totals,
         ];
     }
+
+    /**
+     * DO Summary List for a set of delivery orders (the weekly / monthly
+     * report): same shape as doSummary() - one row per DO, one column per
+     * product, totals - but works from any DOs, not only an invoice's.
+     */
+    public static function doSummaryForOrders($orders): ?array
+    {
+        $products = [];
+        $rows = [];
+        $totals = [];
+        foreach ($orders as $order) {
+            $rawDate = $order->getRawOriginal('date');
+            $row = [
+                'sort' => ($rawDate ?: '9999') . '|' . ($order->dono ?? ''),
+                'date' => $rawDate ? date('d/m/Y', strtotime($rawDate)) : '-',
+                'dono' => $order->dono ?? ('DO #' . $order->id),
+                'qty' => [],
+            ];
+            foreach ($order->deliveryorderdetail as $line) {
+                if (InvoiceDiscount::isDiscountProduct($line->product_id)) {
+                    continue;
+                }
+                $pid = (int) $line->product_id;
+                if (!isset($products[$pid])) {
+                    $products[$pid] = [
+                        'name' => optional($line->product)->name ?? '-',
+                        'sequence' => (int) (optional($line->product)->sequence ?? 0),
+                    ];
+                }
+                $row['qty'][$pid] = ($row['qty'][$pid] ?? 0) + (float) $line->quantity;
+                $totals[$pid] = ($totals[$pid] ?? 0) + (float) $line->quantity;
+            }
+            $rows[] = $row;
+        }
+        if (empty($rows)) {
+            return null;
+        }
+
+        uasort($products, function ($a, $b) {
+            return [$a['sequence'], $a['name']] <=> [$b['sequence'], $b['name']];
+        });
+        usort($rows, function ($a, $b) {
+            return strcmp($a['sort'], $b['sort']);
+        });
+
+        return [
+            'productChunks' => array_chunk(array_map(function ($p) {
+                return $p['name'];
+            }, $products), self::DO_SUMMARY_COLUMNS, true),
+            'rows' => $rows,
+            'totals' => $totals,
+        ];
+    }
 }

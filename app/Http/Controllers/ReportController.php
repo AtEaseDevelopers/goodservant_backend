@@ -410,7 +410,7 @@ class ReportController extends AppBaseController
             'customer' => $customer,
             'dateFrom' => $request->date_from,
             'dateTo' => $request->date_to,
-            'orders' => $orders,
+            'summary' => \App\Support\InvoicePdf::doSummaryForOrders($orders),
         ])->setPaper('a4', 'portrait');
 
         $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '-', $customer->company ?? 'customer');

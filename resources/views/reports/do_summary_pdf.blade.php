@@ -3,52 +3,65 @@
 <head>
     <meta charset="UTF-8">
     <style>
-        body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; }
-        h1 { font-size: 18px; margin: 0 0 4px; }
-        p { margin: 0 0 8px; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-        th, td { border: 1px solid #000; padding: 4px 6px; }
-        th { text-align: left; background: #f2f2f2; }
-        .ta-r { text-align: right; }
-        .do-title { font-size: 13px; font-weight: bold; margin: 12px 0 4px; }
+        @include('pdf.cjk_font')
+        @page { margin: 30px; }
+        body { font-size: 11px; color: #000; }
+        p { margin: 0; }
+        .title { font-size: 16px; font-weight: bold; text-align: center; margin-bottom: 2px; }
+        .ref { font-size: 11px; text-align: center; margin-bottom: 10px; font-family: notosanssc, DejaVu Sans, sans-serif; }
+        table { border-collapse: collapse; margin-bottom: 14px; }
+        th, td { border: 1px solid #000; padding: 3px 4px; font-size: 10px; }
+        th { text-align: center; font-weight: bold; }
+        .col-date { width: 50px; white-space: nowrap; }
+        .col-do { width: 82px; }
+        .col-product { width: 52px; font-family: notosanssc, DejaVu Sans, sans-serif; }
+        .qty { text-align: right; }
+        .total-row td { font-weight: bold; }
     </style>
 </head>
 <body>
-    <h1>DO Summary</h1>
-    <p>{{ $customer->company ?? '-' }}</p>
-    <p>{{ \Carbon\Carbon::parse($dateFrom)->format('d-m-Y') }} to {{ \Carbon\Carbon::parse($dateTo)->format('d-m-Y') }}</p>
+    @php
+        $fmtQty = function ($q) {
+            return rtrim(rtrim(number_format((float) $q, 2, '.', ','), '0'), '.');
+        };
+    @endphp
+    <p class="title">DO Summary List</p>
+    <p class="ref">{{ $customer->company ?? '-' }} &nbsp;&nbsp; {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</p>
 
-    @foreach($orders as $order)
-        <p class="do-title">{{ $order->dono ?? ('DO #'.$order->id) }} — {{ $order->date }}</p>
-        <table>
+    @if(empty($summary))
+        <p>No delivery orders.</p>
+    @else
+        @foreach($summary['productChunks'] as $products)
+        {{-- Same column widths in every table; a table with fewer products is narrower. --}}
+        <table style="width: {{ round((140 + count($products) * 55) / 535 * 100, 2) }}%;">
             <thead>
                 <tr>
-                    <th>Product</th>
-                    <th class="ta-r">Qty</th>
-                    <th class="ta-r">Price (RM)</th>
-                    <th class="ta-r">Total (RM)</th>
+                    <th class="col-date">Date</th>
+                    <th class="col-do">D/O No.</th>
+                    @foreach($products as $name)
+                    <th class="col-product">{{ $name }}</th>
+                    @endforeach
                 </tr>
             </thead>
             <tbody>
-                @php $orderTotal = 0; @endphp
-                @foreach($order->deliveryorderdetail as $line)
-                    @if(\App\Support\InvoiceDiscount::isDiscountProduct($line->product_id))
-                        @continue
-                    @endif
-                    @php $orderTotal += $line->totalprice; @endphp
-                    <tr>
-                        <td>{{ trim(($line->product->code ?? '') . ' ' . ($line->product->name ?? '')) }}</td>
-                        <td class="ta-r">{{ $line->quantity }}</td>
-                        <td class="ta-r">{{ number_format($line->price, 2) }}</td>
-                        <td class="ta-r">{{ number_format($line->totalprice, 2) }}</td>
-                    </tr>
-                @endforeach
+                @foreach($summary['rows'] as $row)
                 <tr>
-                    <th colspan="3" class="ta-r">DO total</th>
-                    <th class="ta-r">{{ number_format($orderTotal, 2) }}</th>
+                    <td class="col-date">{{ $row['date'] }}</td>
+                    <td class="col-do">{{ $row['dono'] }}</td>
+                    @foreach($products as $pid => $name)
+                    <td class="qty">{{ isset($row['qty'][$pid]) ? $fmtQty($row['qty'][$pid]) : '' }}</td>
+                    @endforeach
+                </tr>
+                @endforeach
+                <tr class="total-row">
+                    <td colspan="2">Total</td>
+                    @foreach($products as $pid => $name)
+                    <td class="qty">{{ $fmtQty($summary['totals'][$pid] ?? 0) }}</td>
+                    @endforeach
                 </tr>
             </tbody>
         </table>
-    @endforeach
+        @endforeach
+    @endif
 </body>
 </html>
