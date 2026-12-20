@@ -4,6 +4,7 @@ return [
     'action' => 'Action',
     'agent' => 'Agent',
     'locked_by_autocount' => 'Invoice is locked after syncing to AutoCount and can no longer be edited or deleted',
+    'einvoice_locked_no_resync' => 'This invoice is already an e-Invoice in AutoCount, so your change was saved here but could not be sent to AutoCount. Correct it directly in AutoCount (issue a credit or debit note if the amount changed).',
     'are_you_sure_to_delete_the_invoice' => 'Are you sure to delete the Invoice ?',
     'cancel' => 'Cancel',
     'cheque_no' => 'Cheque No',

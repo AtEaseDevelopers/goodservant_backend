@@ -195,9 +195,45 @@ class InvoiceController extends AppBaseController
             return;
         }
 
+        // An invoice whose last sync failed because the AutoCount document is
+        // already an e-Invoice (submitted to LHDN) can never be re-synced: the
+        // plugin resyncs by deleting and recreating the AutoCount doc, and a
+        // submitted e-Invoice is immutable, so AutoCount refuses the delete.
+        // Re-queuing it would only fail again on every edit, so we skip the
+        // auto-requeue and tell the user to correct it directly in AutoCount.
+        // The manual "Sync" button (resyncInvoice) sets PENDING directly and
+        // still forces a resync as an override.
+        if ($this->isEinvoiceLockedInAutoCount($invoice)) {
+            Flash::warning(trans('invoices.einvoice_locked_no_resync'));
+            return;
+        }
+
         $invoice->sync_status = Invoice::SYNC_PENDING;
         $invoice->sync_error = null;
         $invoice->save();
+    }
+
+    /**
+     * True when this invoice's last AutoCount sync failed because the AutoCount
+     * document is already an e-Invoice (submitted to LHDN) and so cannot be
+     * deleted and re-synced. The OMS has no e-Invoice record of its own for
+     * these (AutoCount submits them), so the only signal is the returned
+     * sync_error text.
+     */
+    private function isEinvoiceLockedInAutoCount($invoice)
+    {
+        if ((int) $invoice->sync_status !== Invoice::SYNC_FAILED) {
+            return false;
+        }
+
+        $err = strtolower((string) $invoice->sync_error);
+        if ($err === '') {
+            return false;
+        }
+
+        return strpos($err, 'e-invoice') !== false
+            || strpos($err, 'einvoice') !== false
+            || strpos($err, 'not allowed to delete') !== false;
     }
 
     public function edit($id)
