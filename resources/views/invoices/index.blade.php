@@ -44,7 +44,28 @@
 @endsection
 
 @push('scripts')
+    <style>
+        .sync-error-tip .tooltip-inner { max-width: 460px; text-align: left; white-space: normal; }
+    </style>
     <script>
+        // AutoCount sync errors: the full message shows on hover straight away,
+        // and a click opens it in a box to read or copy.
+        $('body').tooltip({
+            selector: '.sync-error',
+            container: 'body',
+            placement: 'top',
+            boundary: 'window',
+            template: '<div class="tooltip sync-error-tip" role="tooltip"><div class="arrow"></div><div class="tooltip-inner"></div></div>'
+        });
+        $(document).on('click', '.sync-error', function(e) {
+            e.stopPropagation();
+            $(this).tooltip('hide');
+            $.alert({
+                title: 'AutoCount sync error',
+                content: $('<div>').text($(this).attr('data-error') || '').html(),
+                columnClass: 'medium'
+            });
+        });
         $(document).keyup(function(e) {
             if(e.altKey && e.keyCode == 78){
                 $('.card .card-header a')[0].click();

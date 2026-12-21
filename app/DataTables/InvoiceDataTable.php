@@ -174,10 +174,11 @@ class InvoiceDataTable extends DataTable
                             if(data == 3 && row.api_invoice_id){ return "Synced (" + row.api_invoice_id + ")"; }
                             if(data == 4){
                                 var err = row.sync_error || "No error message recorded.";
-                                var fullEsc = $("<div>").text(err).html();
+                                var fullEsc = $("<div>").text(err).html().replace(/"/g, "&quot;");
                                 var brief = err.length > 60 ? err.substring(0,60) + "…" : err;
                                 var briefEsc = $("<div>").text(brief).html();
-                                return "<span title=\"" + fullEsc + "\" style=\"cursor:help\">Failed: " + briefEsc + "</span>";
+                                // Hover shows the whole message at once; click opens it to read or copy (invoices/index).
+                                return "<span class=\"sync-error\" title=\"" + fullEsc + "\" data-error=\"" + fullEsc + "\" style=\"cursor:help\">Failed: " + briefEsc + "</span>";
                             }
                             return label;
                         }',
